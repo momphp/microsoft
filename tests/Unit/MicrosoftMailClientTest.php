@@ -101,7 +101,21 @@ it('starts a thread from a new draft and keeps the id Microsoft gave it', functi
         && str_ends_with($request->url(), '/me/messages')
         && 'Printer offline [#12]' === $request['subject']
         && $request['body'] === ['contentType' => 'html', 'content' => "We are on it.<br>\n&lt;b&gt;Not markup&lt;/b&gt;"]
-        && $request['toRecipients'] === [['emailAddress' => ['address' => 'kim@acme.test']]]);
+        && $request['toRecipients'] === [['emailAddress' => ['address' => 'kim@acme.test']]]
+        && ! isset($request['ccRecipients']));
+});
+
+it('copies a reply to the cc addresses', function (): void {
+    Http::fake([
+        'graph.microsoft.com/v1.0/me/messages' => Http::response(['id' => 'draft-1', 'subject' => 'Printer offline [#12]'], 201),
+        'graph.microsoft.com/v1.0/me/messages/draft-1/send' => Http::response(null, 202),
+    ]);
+
+    microsoftMailClient()->send(new OutgoingMail(['kim@acme.test'], 'Hello', 'Printer offline', '[#12]', cc: ['jo@acme.test', 'it@acme.test']));
+
+    Http::assertSent(fn (Request $request): bool => 'POST' === $request->method()
+        && str_ends_with($request->url(), '/me/messages')
+        && $request['ccRecipients'] === [['emailAddress' => ['address' => 'jo@acme.test']], ['emailAddress' => ['address' => 'it@acme.test']]]);
 });
 
 it('replies from a draft of the message it answers, so Microsoft threads it', function (): void {
