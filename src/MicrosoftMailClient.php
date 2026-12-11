@@ -94,7 +94,8 @@ final readonly class MicrosoftMailClient implements MailClient
     {
         $content = [
             'body' => ['contentType' => 'html', 'content' => $mail->bodyHtml()],
-            'toRecipients' => array_map(fn (string $address): array => ['emailAddress' => ['address' => $address]], $mail->to),
+            'toRecipients' => self::recipients($mail->to),
+            ...([] === $mail->cc ? [] : ['ccRecipients' => self::recipients($mail->cc)]),
         ];
 
         $answeredId = $mail->answered?->externalId;
@@ -114,6 +115,17 @@ final readonly class MicrosoftMailClient implements MailClient
             MessageId::normalize($draft['internetMessageId'] ?? null),
             is_string($draft['subject'] ?? null) ? $draft['subject'] : null,
         );
+    }
+
+    /**
+     * Addresses as Microsoft Graph takes them.
+     *
+     * @param  list<string>  $addresses
+     * @return list<array{emailAddress: array{address: string}}>
+     */
+    private static function recipients(array $addresses): array
+    {
+        return array_map(fn (string $address): array => ['emailAddress' => ['address' => $address]], $addresses);
     }
 
     /**
